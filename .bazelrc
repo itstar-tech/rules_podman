@@ -1,0 +1,2 @@
+# Use the local mock toolchain in tests; @podman is verified by //tests:public_targets_build_test.
+test --extra_toolchains=//tests:fake_podman_toolchain

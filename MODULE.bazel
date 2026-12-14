@@ -1,0 +1,18 @@
+module(
+    name = "rules_podman",
+    version = "0.1.0",
+    bazel_compatibility = [">=8.0.0"],
+)
+
+bazel_dep(name = "rules_shell", version = "0.6.1")
+
+bazel_dep(name = "aspect_bazel_lib", version = "2.22.5", dev_dependency = True)
+bazel_dep(name = "bazel_skylib", version = "1.9.0", dev_dependency = True)
+bazel_dep(name = "buildifier_prebuilt", version = "8.2.1.2", dev_dependency = True)
+bazel_dep(name = "stardoc", version = "0.8.0", dev_dependency = True)
+
+podman = use_extension("//:extensions.bzl", "podman")
+podman.toolchain(name = "podman")
+use_repo(podman, "podman")
+
+register_toolchains("//:podman_toolchain")

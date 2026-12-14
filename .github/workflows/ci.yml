@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  buildifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
+        with:
+          bazelisk-cache: true
+          repository-cache: true
+      - name: Buildifier
+        run: >-
+          git ls-files "*.bzl" "*.bazel" "BUILD.bazel" "MODULE.bazel"
+          | sed "s|^|$PWD/|"
+          | xargs bazel run //docs:buildifier -- --mode=check --lint=warn
+
+  test:
+    name: test (${{ matrix.os }}, ${{ matrix.bazel.id }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        bazel:
+          - { id: bazel-8, version: "", flags: "--lockfile_mode=error", targets: "//..." }
+          - { id: bazel-9, version: "9.x", flags: "--lockfile_mode=off", targets: "//tests/..." }
+        exclude:
+          - os: macos-latest
+            bazel: { id: bazel-9, version: "9.x", flags: "--lockfile_mode=off", targets: "//tests/..." }
+    env:
+      USE_BAZEL_VERSION: ${{ matrix.bazel.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
+        with:
+          bazelisk-cache: true
+          repository-cache: true
+          disk-cache: ${{ matrix.os }}-${{ matrix.bazel.id }}
+      - name: Build and test
+        run: bazel test ${{ matrix.bazel.flags }} --test_output=errors -- ${{ matrix.bazel.targets }}

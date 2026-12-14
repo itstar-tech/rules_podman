@@ -1,0 +1,62 @@
+load("@aspect_bazel_lib//lib:write_source_files.bzl", "write_source_files")
+load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
+load("@stardoc//stardoc:stardoc.bzl", "stardoc")
+
+alias(
+    name = "buildifier",
+    actual = "@buildifier_prebuilt//buildifier",
+)
+
+bzl_library(
+    name = "toolchain_bzl",
+    srcs = ["//:toolchain.bzl"],
+)
+
+bzl_library(
+    name = "container_bzl",
+    srcs = ["//:container.bzl"],
+)
+
+bzl_library(
+    name = "kube_bzl",
+    srcs = ["//:kube.bzl"],
+)
+
+bzl_library(
+    name = "defs_bzl",
+    srcs = ["//:defs.bzl"],
+    deps = [
+        ":container_bzl",
+        ":kube_bzl",
+        ":toolchain_bzl",
+    ],
+)
+
+stardoc(
+    name = "docs_container",
+    out = "container_gen.md",
+    input = "//:container.bzl",
+    symbol_names = [
+        "container_bash",
+        "container_logs",
+        "container_run",
+        "container_stop",
+    ],
+    deps = [":container_bzl"],
+)
+
+stardoc(
+    name = "docs_kube",
+    out = "kube_gen.md",
+    input = "//:kube.bzl",
+    symbol_names = ["podman_play_kube"],
+    deps = [":kube_bzl"],
+)
+
+write_source_files(
+    name = "update_docs",
+    files = {
+        "container.md": ":docs_container",
+        "kube.md": ":docs_kube",
+    },
+)

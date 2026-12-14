@@ -1,0 +1,5 @@
+bazel-*
+.idea/
+.bazelbsp/
+.DS_Store
+.artifact/

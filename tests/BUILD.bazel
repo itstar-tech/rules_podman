@@ -1,0 +1,244 @@
+load("@bazel_skylib//rules:build_test.bzl", "build_test")
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//:defs.bzl", "container_run", "container_stop", "podman_container", "podman_play_kube", "podman_toolchain_rule")
+load("//:wrapper.bzl", "podman_wrapper")
+load(
+    ":rules_test.bzl",
+    "executable_and_runfiles_test",
+    "expect_failure_test",
+    "podman_info_exports_test",
+    "sha256_pinning_test",
+    "toolchain_provider_test",
+)
+
+sh_binary(
+    name = "fake_loader",
+    srcs = ["fake_loader.sh"],
+)
+
+filegroup(
+    name = "empty_files",
+    srcs = [],
+)
+
+podman_toolchain_rule(
+    name = "test_toolchain_impl",
+    executable = "mock_podman_placeholder.sh",
+)
+
+toolchain(
+    name = "fake_podman_toolchain",
+    toolchain = ":test_toolchain_impl",
+    toolchain_type = "//:podman_toolchain_type",
+)
+
+podman_toolchain_rule(
+    name = "empty_toolchain_impl",
+    executable = ":empty_files",
+    tags = ["manual"],
+)
+
+podman_wrapper(
+    name = "fake_wrapper",
+    binary = "fake_bin.sh",
+)
+
+podman_wrapper(
+    name = "empty_wrapper",
+    binary = ":empty_files",
+    tags = ["manual"],
+)
+
+container_stop(
+    name = "invalid_container_name_target",
+    container_name = "bad name; rm",
+    tags = ["manual"],
+)
+
+podman_container(
+    name = "db.run",
+    command = ["--max-connections=50"],
+    env = {"POSTGRES_DB": "appdb"},
+    image = "docker.io/library/postgres:16",
+    ports = {"5432": "5432"},
+    volumes = {":init.sql": "/etc/app/init.sql"},
+)
+
+container_run(
+    name = "app_with_loader",
+    loader = ":fake_loader",
+    tag = "custom/app:v1",
+)
+
+container_run(
+    name = "app_default_tag",
+    loader = ":fake_loader",
+)
+
+podman_play_kube(
+    name = "kube_app",
+    manifest = "manifest.yaml",
+)
+
+toolchain_provider_test(
+    name = "toolchain_provider_test",
+    target_under_test = ":test_toolchain_impl",
+)
+
+expect_failure_test(
+    name = "toolchain_empty_executable_fails_test",
+    expected_error = "requires `executable` to provide at least one file",
+    target_under_test = ":empty_toolchain_impl",
+)
+
+expect_failure_test(
+    name = "wrapper_empty_binary_fails_test",
+    expected_error = "requires `binary` to provide at least one file",
+    target_under_test = ":empty_wrapper",
+)
+
+expect_failure_test(
+    name = "invalid_container_name_fails_test",
+    expected_error = "Invalid container name 'bad name; rm'",
+    target_under_test = ":invalid_container_name_target",
+)
+
+sha256_pinning_test(
+    name = "sha256_pinning_test",
+)
+
+executable_and_runfiles_test(
+    name = "db_run_analysis_test",
+    expected_runfiles = [
+        "init.sql",
+        "mock_podman_placeholder.sh",
+    ],
+    target_under_test = ":db.run",
+)
+
+executable_and_runfiles_test(
+    name = "db_stop_analysis_test",
+    expected_runfiles = ["mock_podman_placeholder.sh"],
+    target_under_test = ":db.stop",
+)
+
+executable_and_runfiles_test(
+    name = "db_logs_analysis_test",
+    expected_runfiles = ["mock_podman_placeholder.sh"],
+    target_under_test = ":db.logs",
+)
+
+executable_and_runfiles_test(
+    name = "db_bash_analysis_test",
+    expected_runfiles = ["mock_podman_placeholder.sh"],
+    target_under_test = ":db.bash",
+)
+
+executable_and_runfiles_test(
+    name = "app_with_loader_analysis_test",
+    expected_runfiles = ["mock_podman_placeholder.sh"],
+    target_under_test = ":app_with_loader",
+)
+
+executable_and_runfiles_test(
+    name = "kube_play_analysis_test",
+    expected_runfiles = [
+        "manifest.yaml",
+        "mock_podman_placeholder.sh",
+    ],
+    target_under_test = ":kube_app",
+)
+
+executable_and_runfiles_test(
+    name = "kube_down_analysis_test",
+    expected_runfiles = [
+        "manifest.yaml",
+        "mock_podman_placeholder.sh",
+    ],
+    target_under_test = ":kube_app.down",
+)
+
+podman_info_exports_test(
+    name = "podman_info_exports_test",
+    target_under_test = ":test_toolchain_impl",
+)
+
+build_test(
+    name = "public_targets_build_test",
+    targets = [
+        "//:podman_toolchain_impl",
+        "@podman//:gvproxy",
+        "@podman//:podman",
+        "@podman//:setup",
+        ":app_default_tag",
+        ":app_with_loader",
+        ":db.bash",
+        ":db.logs",
+        ":db.run",
+        ":db.stop",
+        ":fake_wrapper",
+        ":kube_app",
+        ":kube_app.down",
+    ],
+)
+
+sh_test(
+    name = "scripts_test",
+    srcs = ["scripts_test.sh"],
+    args = [
+        "$(location :db.run)",
+        "$(location :db.stop)",
+        "$(location :db.logs)",
+        "$(location :db.bash)",
+        "$(location :app_with_loader)",
+        "$(location :app_default_tag)",
+        "$(location :kube_app)",
+        "$(location :kube_app.down)",
+        "$(location :fake_wrapper)",
+    ],
+    data = [
+        ":app_default_tag",
+        ":app_with_loader",
+        ":db.bash",
+        ":db.logs",
+        ":db.run",
+        ":db.stop",
+        ":fake_wrapper",
+        ":kube_app",
+        ":kube_app.down",
+    ],
+)
+
+sh_test(
+    name = "execution_test",
+    srcs = ["execution_test.sh"],
+    args = [
+        "$(location :db.run)",
+        "$(location :db.stop)",
+        "$(location :db.logs)",
+        "$(location :db.bash)",
+        "$(location :app_with_loader)",
+        "$(location :kube_app)",
+        "$(location :kube_app.down)",
+        "$(location :fake_wrapper)",
+        "$(location :init.sql)",
+        "$(location :manifest.yaml)",
+        "$(location :fake_loader)",
+        "$(location :fake_bin.sh)",
+    ],
+    data = [
+        ":app_with_loader",
+        ":db.bash",
+        ":db.logs",
+        ":db.run",
+        ":db.stop",
+        ":fake_bin.sh",
+        ":fake_loader",
+        ":fake_wrapper",
+        ":init.sql",
+        ":kube_app",
+        ":kube_app.down",
+        ":manifest.yaml",
+    ],
+)

@@ -1,0 +1,37 @@
+load(":toolchain.bzl", "podman_toolchain_rule")
+
+exports_files(
+    [
+        "BUILD.bazel.tpl",
+        "container.bzl",
+        "defs.bzl",
+        "extensions.bzl",
+        "kube.bzl",
+        "kube_launcher.tpl",
+        "launcher.tpl",
+        "repo.bzl",
+        "setup.tpl",
+        "toolchain.bzl",
+        "wrapper.bzl",
+        "wrapper.tpl",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+toolchain_type(
+    name = "podman_toolchain_type",
+    visibility = ["//visibility:public"],
+)
+
+podman_toolchain_rule(
+    name = "podman_toolchain_impl",
+    executable = "@podman//:podman_binary",
+    visibility = ["//visibility:public"],
+)
+
+toolchain(
+    name = "podman_toolchain",
+    toolchain = ":podman_toolchain_impl",
+    toolchain_type = ":podman_toolchain_type",
+    visibility = ["//visibility:public"],
+)
