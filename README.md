@@ -17,8 +17,8 @@ Bazel rules and bzlmod toolchain for [Podman](https://podman.io). Download pinne
 bazel_dep(name = "rules_podman", version = "0.1.0")
 git_override(
     module_name = "rules_podman",
-    commit = "<commit>",
     remote = "https://github.com/itstar-tech/rules_podman.git",
+    tag = "v0.1.0",
 )
 
 podman = use_extension("@rules_podman//:extensions.bzl", "podman")
